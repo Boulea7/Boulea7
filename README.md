@@ -6,21 +6,21 @@ You can call me **Boulea7** or **ln**.
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api?username=Boulea7&show_icons=true&hide_border=true&hide=contribs&custom_title=GitHub%20stats&card_width=420&hide_rank=false&bg_color=00000000&commits_year=2026&cache_seconds=21600&disable_animations=true&title_color=C9D1D9&text_color=8B949E&icon_color=58A6FF">
-  <source media="(prefers-color-scheme: light)" srcset="https://github-readme-stats.vercel.app/api?username=Boulea7&show_icons=true&hide_border=true&hide=contribs&custom_title=GitHub%20stats&card_width=420&hide_rank=false&bg_color=00000000&commits_year=2026&cache_seconds=21600&disable_animations=true&title_color=24292F&text_color=57606A&icon_color=0969DA">
-  <img src="https://github-readme-stats.vercel.app/api?username=Boulea7&show_icons=true&hide_border=true&hide=contribs&custom_title=GitHub%20stats&card_width=420&hide_rank=false&bg_color=00000000&commits_year=2026&cache_seconds=21600&disable_animations=true&title_color=24292F&text_color=57606A&icon_color=0969DA" alt="GitHub stats" width="437" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg">
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg" alt="Public GitHub stats on 2026-12-19 (UTC). 100 stars, 4,602 commits in 2026, 1,606 pull requests and 234 issues opened all time." width="420" />
 </picture>
 <a href="https://github.com/search?q=is%3Apr+is%3Amerged+author%3ABoulea7+is%3Apublic+-user%3ABoulea7&type=pullrequests">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg">
-  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg" alt="All-time external contributions: 118 merged PRs across 84 external public repositories. Snapshot: 2026-11-05 (UTC). Excludes repositories owned by Boulea7." width="360" />
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg" alt="All-time external contributions: 509 merged PRs across 194 external public repositories. Snapshot: 2026-12-19 (UTC). Excludes repositories owned by Boulea7." width="360" />
 </picture>
 </a>
 </p>
 
 <p>
-<img src="https://img.shields.io/badge/Contributed%20to%20%282026%29-306%20repos-D4A017?style=flat-square" alt="Contributed to 306 repositories in 2026" />
+<!-- annual-activity -->Active in <strong>804 public repositories</strong> in 2026. <a href="https://github.com/Boulea7/Boulea7/blob/main/docs/profile-stats.md">What counts</a><!-- /annual-activity -->
 </p>
 
 <p>

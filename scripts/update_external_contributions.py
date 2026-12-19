@@ -1,26 +1,22 @@
 """Refresh public, all-time external merged PR statistics with GitHub GraphQL."""
 
 import html
-import http.client
-import json
 import os
 import re
 import sys
-import tempfile
-import time
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from scripts.profile_stats import (
+    QueryLimitError, StatisticsError, require_string, run_query, write_card,
+)
 
-REQUEST_TIMEOUT = 30
-MAX_ATTEMPTS = 3
+
 QUERY = """
-query($login: String!, $after: String) {
+query($login: String!, $after: String, $first: Int!) {
   user(login: $login) {
-    pullRequests(states: MERGED, first: 100, after: $after) {
+    pullRequests(states: MERGED, first: $first, after: $after) {
       totalCount
       nodes {
         id
@@ -29,7 +25,7 @@ query($login: String!, $after: String) {
         repository {
           id
           nameWithOwner
-          isPrivate
+          visibility
           owner { login }
         }
       }
@@ -40,53 +36,10 @@ query($login: String!, $after: String) {
 """
 
 
-class StatisticsError(RuntimeError):
-    """The API result or local profile cannot be safely updated."""
-
-
 @dataclass(frozen=True)
 class ContributionStats:
     merged_prs: int
     repositories: int
-
-
-def run_query(token, variables):
-    """Retry only transient transport failures; never expose API response bodies."""
-    request = urllib.request.Request(
-        "https://api.github.com/graphql",
-        data=json.dumps({"query": QUERY, "variables": variables}).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/vnd.github+json",
-        },
-        method="POST",
-    )
-    for attempt in range(MAX_ATTEMPTS):
-        try:
-            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-                payload = json.loads(response.read())
-            if not isinstance(payload, dict):
-                raise StatisticsError("GitHub returned an invalid GraphQL response.")
-            return payload
-        except urllib.error.HTTPError as error:
-            status = error.code
-            error.close()
-            if status not in (408, 429, 500, 502, 503, 504):
-                raise StatisticsError(f"GitHub request failed (HTTP {status}).") from None
-        except (OSError, http.client.HTTPException):
-            pass
-        except (ValueError, UnicodeDecodeError):
-            raise StatisticsError("GitHub returned invalid JSON.") from None
-        if attempt + 1 < MAX_ATTEMPTS:
-            time.sleep(2 ** attempt)
-    raise StatisticsError("GitHub request failed after bounded retries.")
-
-
-def require_string(value, field):
-    if not isinstance(value, str) or not value.strip():
-        raise StatisticsError(f"GitHub response is missing a valid {field}.")
-    return value
 
 
 def parse_pull_request(node, login):
@@ -113,13 +66,13 @@ def parse_pull_request(node, login):
     if not isinstance(owner, dict):
         raise StatisticsError("GitHub response is missing a repository owner.")
     owner_login = require_string(owner.get("login"), "repository owner login")
-    private = repository.get("isPrivate")
-    if not isinstance(private, bool):
+    visibility = repository.get("visibility")
+    if visibility not in ("PUBLIC", "PRIVATE", "INTERNAL"):
         raise StatisticsError("GitHub response is missing repository visibility.")
     eligible = (
         state == "MERGED" and author_login is not None
         and author_login.casefold() == login.casefold()
-        and not private and owner_login.casefold() != login.casefold()
+        and visibility == "PUBLIC" and owner_login.casefold() != login.casefold()
     )
     return pr_id, repo_id, eligible
 
@@ -131,16 +84,24 @@ def fetch_statistics(login, token, *, query_runner=None):
     if not isinstance(token, str) or not token.strip():
         raise StatisticsError("GITHUB_TOKEN is required.")
     if query_runner is None:
-        query_runner = lambda variables: run_query(token, variables)
+        query_runner = lambda variables: run_query(token, variables, query=QUERY)
     after = None
     cursors = set()
     seen_prs = set()
     merged_prs = set()
     repositories = set()
     expected_total = None
+    page_size = 100
 
     while True:
-        payload = query_runner({"login": login, "after": after})
+        variables = {"login": login, "after": after, "first": page_size}
+        try:
+            payload = query_runner(variables)
+        except QueryLimitError:
+            if page_size <= 10:
+                raise
+            page_size = max(10, page_size // 2)
+            continue
         if not isinstance(payload, dict) or "errors" in payload:
             raise StatisticsError("GitHub GraphQL query failed.")
         data = payload.get("data")
@@ -201,7 +162,7 @@ def render_svg(stats, snapshot_date, login, *, dark=False):
     </g>
     <g fill="{text}" font-size="12">
       <text x="18" y="103">External merged PRs</text>
-      <text x="194" y="103">External repositories</text>
+      <text x="194" y="103">External public repos</text>
     </g>
     <text x="18" y="146" fill="{text}" font-size="11">All-time external contributions · Snapshot: {snapshot_date}</text>
   </g>
@@ -209,56 +170,17 @@ def render_svg(stats, snapshot_date, login, *, dark=False):
 '''
 
 
-def render_readme(content, stats, snapshot_date, login):
-    image_url = (
-        f"https://raw.githubusercontent.com/{login}/{login}/main/"
-        "assets/external-contributions-light.svg"
-    )
-    pattern = re.compile(
-        r'(<img src="' + re.escape(image_url) + r'" alt=")[^"]*(" width="360" />)',
-        re.IGNORECASE,
-    )
+def update_profile(root, login, token, *, snapshot_date=None, query_runner=None):
+    stats = fetch_statistics(login, token, query_runner=query_runner)
+    snapshot_date = snapshot_date or datetime.now(timezone.utc).date()
     alt = (
         f"All-time external contributions: {stats.merged_prs} merged PRs across "
         f"{stats.repositories} external public repositories. Snapshot: {snapshot_date} (UTC). "
         f"Excludes repositories owned by {login}."
     )
-    updated, count = pattern.subn(lambda match: match[1] + alt + match[2], content)
-    if count != 1:
-        raise StatisticsError("Expected exactly one external contributions image in README.md.")
-    return updated
-
-
-def write_outputs(outputs):
-    """Stage every changed output before replacing files, leaving identical files untouched."""
-    staged = []
-    try:
-        for path, content in outputs.items():
-            if path.exists() and path.read_text(encoding="utf-8") == content:
-                continue
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
-                                             dir=path.parent, delete=False) as temporary:
-                temporary_path = Path(temporary.name)
-                staged.append((temporary_path, path))
-                temporary.write(content)
-        for temporary_path, path in staged:
-            temporary_path.replace(path)
-    finally:
-        for temporary_path, _ in staged:
-            temporary_path.unlink(missing_ok=True)
-
-
-def update_profile(root, login, token, *, snapshot_date=None, query_runner=None):
-    readme_path = root / "README.md"
-    content = readme_path.read_text(encoding="utf-8")
-    stats = fetch_statistics(login, token, query_runner=query_runner)
-    snapshot_date = snapshot_date or datetime.now(timezone.utc).date()
-    outputs = {
-        readme_path: render_readme(content, stats, snapshot_date, login),
-        root / "assets/external-contributions-light.svg": render_svg(stats, snapshot_date, login),
-        root / "assets/external-contributions-dark.svg": render_svg(stats, snapshot_date, login, dark=True),
-    }
-    write_outputs(outputs)
+    write_card(root, login, "external-contributions", alt,
+               render_svg(stats, snapshot_date, login),
+               render_svg(stats, snapshot_date, login, dark=True))
     return stats
 
 

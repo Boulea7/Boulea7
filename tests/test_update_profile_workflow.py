@@ -1,98 +1,160 @@
-import io
-import json
-import textwrap
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import Mock, patch
+
+from scripts import update_annual_contributions as stats
 
 
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
-WORKFLOW_PATH = ROOT / ".github/workflows/update-readme-stats-year.yml"
-WORKFLOW = WORKFLOW_PATH.read_text(encoding="utf-8")
-ANNUAL_CODE = textwrap.dedent(
-    WORKFLOW.split("          python3 - <<'PY'\n", 1)[1].split("          PY\n", 1)[0]
-)
+START = date(2026, 1, 1)
+END = date(2026, 1, 2)
 
 
-def annual_page(*, commits=("upstream/commit",), commit_total=None,
-                issues=(), issue_next=None, prs=(), pr_next=None,
-                reviews=(), created=()):
-    def connection(names, nested_key, cursor=None):
-        nodes = [{"repository": {"nameWithOwner": name}} for name in names]
-        if nested_key:
-            nodes = [{nested_key: node} for node in nodes]
-        return {"nodes": nodes,
-                "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}
+def repo(i, visibility="PUBLIC"):
+    return {"id": str(i), "visibility": visibility}
 
-    return {"data": {"user": {"contributionsCollection": {
-        "totalRepositoriesWithContributedCommits": (
-            len(commits) if commit_total is None else commit_total),
-        "commitContributionsByRepository": [
-            {"repository": {"nameWithOwner": name}} for name in commits],
-        "issueContributions": connection(issues, "issue", issue_next),
-        "pullRequestContributions": connection(prs, "pullRequest", pr_next),
-        "pullRequestReviewContributions": connection(reviews, "pullRequest"),
-        "repositoryContributions": connection(created, None),
-    }}}}
+
+def groups(repos, total=None):
+    return {"total": len(repos) if total is None else total,
+            "groups": [{"repository": item} for item in repos]}
+
+
+def issues_page(repos, cursor=None, total=None):
+    return {"issueContributions": {
+        "totalCount": len(repos) if total is None else total,
+        "nodes": [{"issue": {"repository": item}} for item in repos],
+        "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}
 
 
 class AnnualWorkflowTests(unittest.TestCase):
-    def run_annual(self, pages):
-        self.writer = Mock()
-        self.urlopen = Mock(side_effect=[io.BytesIO(json.dumps(page).encode())
-                                         for page in pages])
-        with patch.dict("os.environ", {"CURRENT_YEAR": "2026", "GITHUB_LOGIN": "Boulea7",
-                                       "GITHUB_TOKEN": "test-token"}), \
-                patch.object(Path, "read_text", return_value=README), \
-                patch.object(Path, "write_text", self.writer), \
-                patch("urllib.request.urlopen", self.urlopen):
-            exec(compile(ANNUAL_CODE, str(WORKFLOW_PATH), "exec"), {})
-        return self.writer.call_args.args[0] if self.writer.called else README
-
-    def test_connections_finish_independently_without_processing_restarted_pages(self):
-        updated = self.run_annual([
-            annual_page(issues=("upstream/issue-1",), issue_next="issue-2",
-                        prs=("upstream/pr-1",), pr_next="pr-2",
-                        reviews=("upstream/review",), created=("upstream/created",)),
-            annual_page(issues=("upstream/issue-2",), prs=("upstream/pr-2",),
-                        pr_next="pr-3", reviews=("upstream/ignored-review",)),
-            annual_page(issues=("upstream/ignored-issue",), prs=("upstream/pr-3",),
-                        created=("upstream/ignored-created",)),
+    def test_truncated_year_recovers_repositories_and_counts_public_ids_once(self):
+        first = [repo(i) for i in range(100)]
+        last = [repo(99), repo(100)]
+        fetch = Mock(side_effect=[
+            groups(first, total=101), groups(first), groups(last),
+            groups([repo(0), repo("private", "PRIVATE"), repo("internal", "INTERNAL")]),
+            groups([]), groups([]),
         ])
-        self.assertIn("Contributed to 8 repositories in 2026", updated)
-        variables = [json.loads(call.args[0].data)["variables"]
-                     for call in self.urlopen.call_args_list]
-        self.assertEqual([value["issueAfter"] for value in variables],
-                         [None, "issue-2", "issue-2"])
-        self.assertEqual([value["prAfter"] for value in variables],
-                         [None, "pr-2", "pr-3"])
-        self.assertTrue(all(call.kwargs["timeout"] == 30
-                            for call in self.urlopen.call_args_list))
+        self.assertEqual(stats.public_repository_count(fetch, END, {"100", "new"}), (102, False))
+        self.assertEqual([call.args[:2] for call in fetch.call_args_list[:3]],
+                         [(START, END), (START, START), (END, END)])
 
-    def test_truncated_commit_repository_list_preserves_previous_stats(self):
-        with self.assertRaisesRegex(SystemExit, "incomplete"):
-            self.run_annual([annual_page(commits=tuple(f"upstream/repo-{i}"
-                                                      for i in range(100)),
-                                        commit_total=101)])
-        self.writer.assert_not_called()
+    def test_originals_use_public_non_fork_listing_and_utc_creation_dates(self):
+        rows = [
+            {"id": "old", "createdAt": "2025-12-31T23:59:59Z"},
+            {"id": "new", "createdAt": "2026-01-01T00:00:00Z"},
+        ]
+        page = {"totalCount": 2, "nodes": rows, "pageInfo": {"hasNextPage": False}}
+        with patch.object(stats, "run_query", return_value={
+                "data": {"user": {"repositories": page}}}) as query:
+            self.assertEqual(stats.new_originals("test", "Boulea7", END), {"new"})
+        self.assertIn("privacy:PUBLIC, isFork:false", query.call_args.kwargs["query"])
 
-    def test_repeated_cursor_preserves_previous_stats(self):
-        with self.assertRaisesRegex(SystemExit, "cursor did not advance"):
-            self.run_annual([annual_page(issue_next="repeat"),
-                             annual_page(issue_next="repeat")])
-        self.writer.assert_not_called()
+    def test_partial_subranges_cannot_publish_an_undercount(self):
+        first = [repo(i) for i in range(100)]
+        fetch = Mock(side_effect=[groups(first, total=101), groups(first), groups(first)])
+        with self.assertRaisesRegex(stats.StatisticsError, "Incomplete"):
+            stats.grouped_repositories(fetch, stats.GROUPS[0], START, END)
 
-    def test_iteration_limit_preserves_previous_stats(self):
-        with self.assertRaisesRegex(SystemExit, "safety limit"):
-            self.run_annual([annual_page(issue_next=f"cursor-{number}")
-                             for number in range(1000)])
-        self.assertEqual(self.urlopen.call_count, 1000)
-        self.writer.assert_not_called()
+    def test_daily_commit_limit_is_explicit_and_can_recover_across_windows(self):
+        first = [repo(i) for i in range(100)]
+        end = date(2026, 2, 26)
+        total = stats.GROUPS[0][0]
 
-    def test_zero_annual_contributions_is_valid(self):
-        updated = self.run_annual([annual_page(commits=())])
-        self.assertIn("Contributed to 0 repositories in 2026", updated)
+        def fetch(start, stop, fields, **kwargs):
+            if fields == total:
+                return {total: 101}
+            if total in fields:
+                return groups(first, 101) if start == end else groups([repo(previous)])
+            return groups([])
+
+        for previous, expected in [(0, (100, True)), (100, (101, False))]:
+            self.assertEqual(stats.public_repository_count(fetch, end), expected)
+        updated = stats.render_readme(README, 2026, 100, True)
+        self.assertIn("Active in at least <strong>100 public repositories", updated)
+        self.assertNotIn("at least", stats.render_readme(updated, 2026, 101))
+
+    def test_truncated_below_cap_is_an_error(self):
+        fetch = Mock(return_value=groups([repo(i) for i in range(99)], total=101))
+        with self.assertRaisesRegex(stats.StatisticsError, "Incomplete"):
+            stats.grouped_repositories(fetch, stats.GROUPS[0], START, START)
+
+    def test_resource_limit_splits_dates_or_halves_page_size(self):
+        fetch = Mock(side_effect=[stats.QueryLimitError(), groups([repo(1)]), groups([repo(2)])])
+        result, capped = stats.grouped_repositories(fetch, stats.GROUPS[0], START, END)
+        self.assertEqual(set(result), {"1", "2"})
+        self.assertFalse(capped)
+        fetch = Mock(side_effect=[issues_page([repo(1)], "next", 2), stats.QueryLimitError(),
+                                  issues_page([repo(2)], total=2)])
+        self.assertEqual(len(stats.paged_repositories(fetch, "issueContributions", START, END)), 2)
+        self.assertIn("first:50", fetch.call_args.args[2])
+        self.assertEqual(fetch.call_args.kwargs["variables"], {"after": "next"})
+
+    def test_single_day_290_pr_repositories(self):
+        repos = [repo(i) for i in range(290)]
+        records = repos + repos[:100]
+        pages = [{"pullRequestContributions": {
+            "totalCount": len(records),
+            "nodes": [{"pullRequest": {"repository": item}} for item in records[i:i+100]],
+            "pageInfo": {"hasNextPage": i < 300, "endCursor": str(i)}}}
+            for i in range(0, 390, 100)]
+        fetch = Mock(side_effect=[groups(repos[:100], 290), *pages])
+        result, capped = stats.grouped_repositories(fetch, stats.GROUPS[2], START, START)
+        self.assertEqual(len(result), 290)
+        self.assertFalse(capped)
+
+    def test_single_day_overflow_uses_the_paginated_issue_connection(self):
+        all_repos = [repo(i) for i in range(101)]
+        def issues(repos, cursor=None):
+            return {"issueContributions": {
+                "totalCount": 101,
+                "nodes": [{"issue": {"repository": item}} for item in repos],
+                "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}
+        fetch = Mock(side_effect=[groups(all_repos[:100], total=101),
+                                  issues(all_repos[:100], "next"), issues(all_repos[100:])])
+        result, capped = stats.grouped_repositories(fetch, stats.GROUPS[1], START, START)
+        self.assertFalse(capped)
+        self.assertEqual(len(result), 101)
+
+    def test_incomplete_issue_pages_abort(self):
+        for pages in ([issues_page([repo(1)], total=2)], [issues_page([repo(1)], total=0)],
+                      [issues_page([], "next", 2)],
+                      [issues_page([repo(1)], "next", 2), issues_page([repo(2)], total=3)]):
+            with self.subTest(pages=pages), self.assertRaises(stats.StatisticsError):
+                stats.paged_repositories(Mock(side_effect=pages), "issueContributions", START, END)
+
+    def test_missing_or_duplicate_anchor_aborts(self):
+        for old in ("unrelated", README + README):
+            with self.assertRaises(stats.StatisticsError):
+                stats.render_readme(old, 2026, 5)
+
+    def test_repeated_cursor_aborts(self):
+        with self.assertRaisesRegex(stats.StatisticsError, "did not advance"):
+            stats.paged_repositories(Mock(return_value=issues_page([repo(1)], "same", 3)),
+                                     "issueContributions", START, END)
+
+    def test_iteration_limit_aborts(self):
+        fetch = Mock(side_effect=[issues_page([repo(i)], str(i), 1001) for i in range(1000)])
+        with self.assertRaisesRegex(stats.StatisticsError, "safety limit"):
+            stats.paged_repositories(fetch, "issueContributions", START, END)
+
+    def test_legacy_badge_migrates_on_first_refresh(self):
+        legacy = ('<img src="https://img.shields.io/badge/Contributed%20to%20%282025%29-'
+                  '306%20repos-D4A017?style=flat-square" alt="Contributed to 306 repositories in 2025" />')
+        readme = stats.ACTIVITY_LINE.sub(lambda _: legacy, README)
+        updated = stats.render_readme(readme, 2026, 303)
+        self.assertIn("303 public repositories</strong>", updated)
+        self.assertNotIn(legacy, updated)
+
+    def test_empty_year_and_rollover(self):
+        fetch = Mock(side_effect=[groups([])] * 4)
+        self.assertEqual(stats.public_repository_count(fetch, START), (0, False))
+        updated = stats.render_readme(README, 2027, 0)
+        self.assertIn("Active in <strong>0 public repositories</strong> in 2027", updated)
+        self.assertEqual(stats.ACTIVITY_LINE.sub("", updated), stats.ACTIVITY_LINE.sub("", README))
+        self.assertEqual(stats.render_readme(updated, 2027, 0), updated)
 
 
 if __name__ == "__main__":

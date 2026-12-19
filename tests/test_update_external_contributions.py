@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import re
@@ -8,12 +9,14 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from scripts import profile_stats as api
 from scripts import update_external_contributions as stats
 
 
 LOGIN = "Boulea7"
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
+VERSION = re.compile(r'(external-contributions-(?:light|dark)\.svg)\?v=[0-9a-f]{12}')
 
 
 def pull_request(number, *, repository=None, owner="upstream", author=LOGIN,
@@ -24,7 +27,7 @@ def pull_request(number, *, repository=None, owner="upstream", author=LOGIN,
         "author": {"login": author} if author is not None else None,
         "repository": {
             "id": repository, "nameWithOwner": f"{owner}/{repository}",
-            "isPrivate": private, "owner": {"login": owner},
+            "visibility": "PRIVATE" if private else "PUBLIC", "owner": {"login": owner},
         },
     }
 
@@ -74,8 +77,28 @@ class PaginationTests(unittest.TestCase):
         result, runner = self.fetch(*pages)
         self.assertEqual(result, stats.ContributionStats(1105, 1105))
         self.assertEqual(runner.call_count, 12)
-        self.assertIn("pullRequests(states: MERGED, first: 100, after: $after)",
+        self.assertEqual(runner.call_args.args[0]["first"], 100)
+        self.assertIn("pullRequests(states: MERGED, first: $first, after: $after)",
                       stats.QUERY)
+
+    def test_resource_limit_retries_same_cursor_with_smaller_page(self):
+        result, runner = self.fetch(
+            page([pull_request(1)], total=2, next_cursor="more"),
+            stats.QueryLimitError("large query"), page([pull_request(2)], total=2),
+        )
+        self.assertEqual(result, stats.ContributionStats(2, 2))
+        self.assertEqual([(call.args[0]["after"], call.args[0]["first"])
+                          for call in runner.call_args_list],
+                         [(None, 100), ("more", 100), ("more", 50)])
+
+    def test_permanent_resource_limit_is_bounded(self):
+        with self.assertRaises(stats.QueryLimitError):
+            self.fetch(*[stats.QueryLimitError() for _ in range(5)])
+
+    def test_internal_repository_is_excluded(self):
+        node = pull_request(1)
+        node["repository"]["visibility"] = "INTERNAL"
+        self.assertFalse(stats.parse_pull_request(node, LOGIN)[2])
 
     def test_real_zero_is_valid(self):
         result, _ = self.fetch(page([]))
@@ -88,44 +111,90 @@ class PaginationTests(unittest.TestCase):
 
 
 class RequestTests(unittest.TestCase):
-    @patch.object(stats.time, "sleep")
-    @patch.object(stats.urllib.request, "urlopen")
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
+    def test_secondary_limit_without_retry_header_is_not_a_permission_error(self, urlopen, sleep):
+        urlopen.side_effect = [
+            urllib.error.HTTPError("https://api.github.com/graphql", 403, "", {},
+                                   io.BytesIO(b'{"message":"secondary rate limit"}')),
+            io.BytesIO(json.dumps(page([])).encode()),
+        ]
+        self.assertEqual(api.run_query("test", {}, query=stats.QUERY), page([]))
+        sleep.assert_called_once_with(60)
+        urlopen.side_effect = urllib.error.HTTPError("https://api.github.com/graphql", 403,
+                                                     "", {}, io.BytesIO(b"forbidden"))
+        with self.assertRaisesRegex(stats.StatisticsError, "HTTP 403"):
+            api.run_query("test", {}, query=stats.QUERY)
+        sleep.assert_called_once_with(60)
+
+    @patch.object(api.urllib.request, "urlopen")
+    def test_resource_limit_returns_no_partial_data(self, urlopen):
+        partial = page([])
+        partial["errors"] = [{"type": "RESOURCE_LIMITS_EXCEEDED", "message": "private"}]
+        urlopen.return_value = io.BytesIO(json.dumps(partial).encode())
+        with self.assertRaises(stats.QueryLimitError) as error:
+            api.run_query("test", {}, query=stats.QUERY)
+        self.assertNotIn("private", str(error.exception))
+
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
+    def test_retry_transient_graphql_error_and_retry_after(self, urlopen, sleep):
+        urlopen.side_effect = [
+            io.BytesIO(b'{"errors": [{"type": "INTERNAL"}]}'),
+            urllib.error.HTTPError("https://api.github.com/graphql", 429, "",
+                                   {"Retry-After": "7"}, None),
+            io.BytesIO(json.dumps(page([])).encode()),
+        ]
+        self.assertEqual(api.run_query("test", {}, query=stats.QUERY), page([]))
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 7])
+
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
+    def test_persistent_gateway_timeouts_allow_query_splitting(self, urlopen, sleep):
+        urlopen.side_effect = urllib.error.HTTPError("https://api.github.com/graphql",
+                                                     504, "", {}, None)
+        with self.assertRaises(stats.QueryLimitError):
+            api.run_query("test", {}, query=stats.QUERY)
+        self.assertEqual(urlopen.call_count, 3)
+
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
     def test_transient_network_failure_retries_with_timeout(self, urlopen, sleep):
         payload = page([])
         urlopen.side_effect = [urllib.error.URLError("temporary"),
                               io.BytesIO(json.dumps(payload).encode())]
-        self.assertEqual(stats.run_query("test-token", {"login": LOGIN}), payload)
+        self.assertEqual(api.run_query("test-token", {"login": LOGIN}, query=stats.QUERY), payload)
         self.assertEqual(urlopen.call_count, 2)
-        self.assertEqual(urlopen.call_args.kwargs["timeout"], stats.REQUEST_TIMEOUT)
+        self.assertEqual(urlopen.call_args.kwargs["timeout"], api.REQUEST_TIMEOUT)
         sleep.assert_called_once_with(1)
 
-    @patch.object(stats.time, "sleep")
-    @patch.object(stats.urllib.request, "urlopen")
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
     def test_server_failure_retries(self, urlopen, sleep):
         urlopen.side_effect = [
             urllib.error.HTTPError("https://api.github.com/graphql", 503,
                                    "private response", {}, None),
             io.BytesIO(json.dumps(page([])).encode()),
         ]
-        self.assertEqual(stats.run_query("test-token", {}), page([]))
+        self.assertEqual(api.run_query("test-token", {}, query=stats.QUERY), page([]))
         self.assertEqual(urlopen.call_count, 2)
 
-    @patch.object(stats.time, "sleep")
-    @patch.object(stats.urllib.request, "urlopen")
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
     def test_permanent_http_failure_is_not_retried_or_leaked(self, urlopen, sleep):
         urlopen.side_effect = urllib.error.HTTPError(
             "https://api.github.com/graphql", 401, "secret-token", {}, None)
         with self.assertRaises(stats.StatisticsError) as error:
-            stats.run_query("secret-token", {})
+            api.run_query("secret-token", {}, query=stats.QUERY)
         self.assertNotIn("secret-token", str(error.exception))
         self.assertEqual(urlopen.call_count, 1)
         sleep.assert_not_called()
 
-    @patch.object(stats.urllib.request, "urlopen")
+    @patch.object(api.urllib.request, "urlopen")
     def test_invalid_json_fails(self, urlopen):
         urlopen.return_value = io.BytesIO(b"invalid private response")
         with self.assertRaises(stats.StatisticsError) as error:
-            stats.run_query("test-token", {})
+            api.run_query("test-token", {}, query=stats.QUERY)
         self.assertNotIn("private response", str(error.exception))
 
 
@@ -159,11 +228,14 @@ class UpdateTests(unittest.TestCase):
             'Excludes repositories owned by Boulea7."',
             README,
         )
-        self.assertEqual(updated, expected)
+        self.assertEqual(VERSION.sub(r"\1", updated), VERSION.sub(r"\1", expected))
         self.assertIn('width="100%" alt="GitHub contribution snake animation"', updated)
         for theme, accent, text in (("light", "#0969DA", "#57606A"),
                                     ("dark", "#58A6FF", "#8B949E")):
             svg = (self.root / f"assets/external-contributions-{theme}.svg").read_text()
+            version = hashlib.sha256(svg.encode()).hexdigest()[:12]
+            self.assertEqual(updated.count(f"external-contributions-{theme}.svg?v={version}"),
+                             2 if theme == "light" else 1)
             self.assertIn('width="360" height="170"', svg)
             self.assertIn(f'fill="{accent}"', svg)
             self.assertIn(f'fill="{text}"', svg)
@@ -177,8 +249,10 @@ class UpdateTests(unittest.TestCase):
         first = (self.root / "README.md").read_text(encoding="utf-8")
         self.update(page([pull_request(1), pull_request(2)]))
         second = (self.root / "README.md").read_text(encoding="utf-8")
-        self.assertEqual(second, first.replace("1 merged PRs across 1 external",
-                                               "2 merged PRs across 2 external"))
+        self.assertNotEqual(VERSION.search(first)[0], VERSION.search(second)[0])
+        self.assertEqual(VERSION.sub(r"\1", second),
+                         VERSION.sub(r"\1", first).replace("1 merged PRs across 1 external",
+                                                           "2 merged PRs across 2 external"))
 
     def test_same_data_and_date_is_idempotent(self):
         self.update(page([]))
@@ -192,7 +266,7 @@ class UpdateTests(unittest.TestCase):
         missing_repository = pull_request(1)
         missing_repository["repository"] = None
         malformed_repository = pull_request(1)
-        malformed_repository["repository"]["isPrivate"] = None
+        malformed_repository["repository"]["visibility"] = None
         empty_with_next = page([], total=1, next_cursor="next")
         failures = [
             [{"errors": [{"message": "private API response"}]}],
@@ -211,8 +285,8 @@ class UpdateTests(unittest.TestCase):
                     self.update(*responses)
                 self.assertEqual(self.files(), before)
 
-    @patch.object(stats.time, "sleep")
-    @patch.object(stats.urllib.request, "urlopen")
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
     def test_exhausted_network_retries_preserve_all_files(self, urlopen, sleep):
         urlopen.side_effect = urllib.error.URLError("secret-token")
         before = self.files()
