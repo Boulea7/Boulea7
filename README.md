@@ -12,21 +12,22 @@ You can call me **Boulea7** or **ln**.
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-dark.svg?v=9b8b03f048d8">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=ecd0f2624b34">
-  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=ecd0f2624b34" alt="Public GitHub stats on 2026-12-19 (UTC). 100 stars, 4,602 commits in 2026, 1,619 pull requests and 235 issues opened all time." width="420" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-dark.svg?v=e4591c0cc276">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=2b9df8e89230">
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=2b9df8e89230" alt="GitHub stats including private and organization activity on 2026-12-19 (UTC). 104 stars, 42,461 commits in 2026, 8,099 pull requests and 523 issues opened all time." width="420" />
 </picture>
-<a href="https://github.com/search?q=is%3Apr+is%3Amerged+author%3ABoulea7+is%3Apublic+-user%3ABoulea7&type=pullrequests">
+<a href="https://github.com/Boulea7/Boulea7/blob/main/docs/profile-stats.md">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-dark.svg?v=753386062a8e">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=76b2d00b1c57">
-  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=76b2d00b1c57" alt="All-time external contributions: 509 merged PRs across 194 external public repositories. Snapshot: 2026-12-19 (UTC). Excludes repositories owned by Boulea7." width="360" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-dark.svg?v=6495d857acad">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=7f8833f6c5d1">
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=7f8833f6c5d1" alt="All-time external contributions: 6,254 merged PRs across 206 external repositories. Snapshot: 2026-12-19 (UTC). Excludes repositories owned by Boulea7." width="360" />
 </picture>
 </a>
 </p>
 
 <p>
-<!-- annual-activity -->Active in <strong>804 public repositories</strong> in 2026. <a href="https://github.com/Boulea7/Boulea7/blob/main/docs/profile-stats.md">What counts</a><!-- /annual-activity -->
+<!-- annual-activity --><strong>48,749 contributions</strong> in 2026 · Active in <strong>839 repositories</strong><br>
+<sub>Includes private and organization activity · Private counts as of 2026-12-19 UTC · <a href="https://github.com/Boulea7/Boulea7/blob/main/docs/profile-stats.md">What counts</a></sub><!-- /annual-activity -->
 </p>
 
 <p>

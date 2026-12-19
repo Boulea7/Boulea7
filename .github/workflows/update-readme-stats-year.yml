@@ -33,11 +33,12 @@ jobs:
       - name: Verify stats updaters
         run: python3 -B -m unittest discover -s tests -v
 
-      - name: Refresh public statistics
+      - name: Refresh profile statistics
         id: refresh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_LOGIN: ${{ github.repository_owner }}
+          PROFILE_SUPPLEMENT: ${{ secrets.PROFILE_SUPPLEMENT }}
         shell: bash
         run: |
           failed=0

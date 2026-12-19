@@ -200,6 +200,9 @@ class RequestTests(unittest.TestCase):
 
 class UpdateTests(unittest.TestCase):
     def setUp(self):
+        private = patch.object(stats, "supplement", return_value={"merged": 0, "external": 0})
+        self.private = private.start()
+        self.addCleanup(private.stop)
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
@@ -224,7 +227,7 @@ class UpdateTests(unittest.TestCase):
         expected = re.sub(
             r'alt="All-time external contributions:[^"]*"',
             'alt="All-time external contributions: 2 merged PRs across 2 external '
-            "public repositories. Snapshot: 2026-10-10 (UTC). "
+            "repositories. Snapshot: 2026-10-10 (UTC). "
             'Excludes repositories owned by Boulea7."',
             README,
         )
@@ -242,7 +245,12 @@ class UpdateTests(unittest.TestCase):
             self.assertIn('x="18" y="76">2</text>', svg)
             self.assertIn('x="194" y="76">2</text>', svg)
             self.assertIn("2026-10-10 (UTC)", svg)
-            self.assertIn("public repositories", svg)
+            self.assertIn("external repositories", svg)
+
+    def test_nonpublic_increment_is_applied_once(self):
+        self.private.return_value = {"merged": 5400, "external": 8}
+        result = self.update(page([pull_request(1), pull_request(2, private=True)]))
+        self.assertEqual(result, stats.ContributionStats(5401, 9))
 
     def test_previously_refreshed_readme_can_be_updated_again(self):
         self.update(page([pull_request(1)]))

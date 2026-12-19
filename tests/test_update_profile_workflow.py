@@ -12,6 +12,10 @@ START = date(2026, 1, 1)
 END = date(2026, 1, 2)
 
 
+def render(content, year, n, lower=False):
+    return stats.render_readme(content, year, n, lower, calendar=48999, private_date=f"{year}-01-01")
+
+
 def repo(i, visibility="PUBLIC"):
     return {"id": str(i), "visibility": visibility}
 
@@ -72,9 +76,9 @@ class AnnualWorkflowTests(unittest.TestCase):
 
         for previous, expected in [(0, (100, True)), (100, (101, False))]:
             self.assertEqual(stats.public_repository_count(fetch, end), expected)
-        updated = stats.render_readme(README, 2026, 100, True)
-        self.assertIn("Active in at least <strong>100 public repositories", updated)
-        self.assertNotIn("at least", stats.render_readme(updated, 2026, 101))
+        updated = render(README, 2026, 100, True)
+        self.assertIn("Active in at least <strong>100 repositories", updated)
+        self.assertNotIn("at least", render(updated, 2026, 101))
 
     def test_truncated_below_cap_is_an_error(self):
         fetch = Mock(return_value=groups([repo(i) for i in range(99)], total=101))
@@ -128,7 +132,7 @@ class AnnualWorkflowTests(unittest.TestCase):
     def test_missing_or_duplicate_anchor_aborts(self):
         for old in ("unrelated", README + README):
             with self.assertRaises(stats.StatisticsError):
-                stats.render_readme(old, 2026, 5)
+                render(old, 2026, 5)
 
     def test_repeated_cursor_aborts(self):
         with self.assertRaisesRegex(stats.StatisticsError, "did not advance"):
@@ -144,17 +148,19 @@ class AnnualWorkflowTests(unittest.TestCase):
         legacy = ('<img src="https://img.shields.io/badge/Contributed%20to%20%282025%29-'
                   '306%20repos-D4A017?style=flat-square" alt="Contributed to 306 repositories in 2025" />')
         readme = stats.ACTIVITY_LINE.sub(lambda _: legacy, README)
-        updated = stats.render_readme(readme, 2026, 303)
-        self.assertIn("303 public repositories</strong>", updated)
+        updated = render(readme, 2026, 303)
+        self.assertIn("303 repositories</strong>", updated)
         self.assertNotIn(legacy, updated)
 
     def test_empty_year_and_rollover(self):
         fetch = Mock(side_effect=[groups([])] * 4)
         self.assertEqual(stats.public_repository_count(fetch, START), (0, False))
-        updated = stats.render_readme(README, 2027, 0)
-        self.assertIn("Active in <strong>0 public repositories</strong> in 2027", updated)
+        updated = render(README, 2027, 0)
+        self.assertIn("Active in <strong>0 repositories</strong>", updated)
+        self.assertIn("48,999 contributions</strong> in 2027", updated)
+        self.assertIn("Private counts as of 2027-01-01 UTC", updated)
         self.assertEqual(stats.ACTIVITY_LINE.sub("", updated), stats.ACTIVITY_LINE.sub("", README))
-        self.assertEqual(stats.render_readme(updated, 2027, 0), updated)
+        self.assertEqual(render(updated, 2027, 0), updated)
 
 
 if __name__ == "__main__":

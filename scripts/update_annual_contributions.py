@@ -1,4 +1,4 @@
-"""Refresh the current UTC year's public repository count on the profile."""
+"""Refresh the current UTC year's repository activity on the profile."""
 
 import os
 import re
@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from scripts.profile_stats import QueryLimitError, StatisticsError, original_repositories, run_query
+from scripts.profile_stats import QueryLimitError, StatisticsError, original_repositories, run_query, supplement
 
 
 GROUPS = (
@@ -181,12 +181,14 @@ def public_repository_count(fetch, today, originals=()):
     return sum(visibility == "PUBLIC" for visibility in repos.values()), lower_bound
 
 
-def render_readme(content, year, count, is_lower_bound=False):
+def render_readme(content, year, count, is_lower_bound=False, *, calendar, private_date):
     qualifier = "at least " if is_lower_bound else ""
     activity = (
-        f'<!-- annual-activity -->Active in {qualifier}<strong>{count} public repositories</strong> in {year}. '
+        f'<!-- annual-activity --><strong>{calendar:,} contributions</strong> in {year} · '
+        f'Active in {qualifier}<strong>{count:,} repositories</strong><br>\n'
+        f'<sub>Includes private and organization activity · Private counts as of {private_date} UTC · '
         '<a href="https://github.com/Boulea7/Boulea7/blob/main/docs/profile-stats.md">What counts</a>'
-        '<!-- /annual-activity -->'
+        '</sub><!-- /annual-activity -->'
     )
     content, n = ACTIVITY_LINE.subn(activity, content)
     if n != 1:
@@ -204,16 +206,19 @@ def main():
     def fetch(start, end, fields, **kwargs):
         return fetch_collection(token, login, start, end, fields, **kwargs)
 
+    extra = supplement(today)
     count, lower_bound = public_repository_count(fetch, today, new_originals(token, login, today))
+    count += extra["active"]
     if lower_bound:
         print("::warning::GitHub capped a single day's commit repository list at 100. "
               "Annual activity is a lower bound.")
     content = path.read_text(encoding="utf-8")
-    updated = render_readme(content, today.year, count, lower_bound)
+    updated = render_readme(content, today.year, count, lower_bound,
+                            calendar=extra["calendar"], private_date=extra["date"])
     if updated != content:
         path.write_text(updated, encoding="utf-8")
     qualifier = "at least " if lower_bound else ""
-    print(f"Active in {qualifier}{count} public repositories in {today.year}.")
+    print(f"Active in {qualifier}{count} repositories in {today.year}.")
 
 
 if __name__ == "__main__":

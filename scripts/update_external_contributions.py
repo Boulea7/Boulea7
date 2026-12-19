@@ -1,4 +1,4 @@
-"""Refresh public, all-time external merged PR statistics with GitHub GraphQL."""
+"""Refresh all-time external merged PR statistics with GitHub GraphQL."""
 
 import html
 import os
@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from scripts.profile_stats import (
-    QueryLimitError, StatisticsError, require_string, run_query, write_card,
+    QueryLimitError, StatisticsError, require_string, run_query, supplement, write_card,
 )
 
 
@@ -154,15 +154,15 @@ def render_svg(stats, snapshot_date, login, *, dark=False):
     login = html.escape(login)
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170" viewBox="0 0 360 170" role="img" aria-labelledby="title description">
   <title id="title">External contributions</title>
-  <desc id="description">{stats.merged_prs} merged pull requests across {stats.repositories} external public repositories, authored by {login} and excluding repositories owned by {login}. All-time snapshot dated {snapshot_date} (UTC).</desc>
+  <desc id="description">{stats.merged_prs:,} merged pull requests across {stats.repositories:,} external repositories, authored by {login} and excluding repositories owned by {login}. All-time snapshot dated {snapshot_date} (UTC).</desc>
   <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
     <g fill="{accent}" font-size="44" font-weight="600">
-      <text x="18" y="76">{stats.merged_prs}</text>
-      <text x="194" y="76">{stats.repositories}</text>
+      <text x="18" y="76">{stats.merged_prs:,}</text>
+      <text x="194" y="76">{stats.repositories:,}</text>
     </g>
     <g fill="{text}" font-size="12">
       <text x="18" y="103">External merged PRs</text>
-      <text x="194" y="103">External public repos</text>
+      <text x="194" y="103">External repositories</text>
     </g>
     <text x="18" y="146" fill="{text}" font-size="11">All-time external contributions · Snapshot: {snapshot_date}</text>
   </g>
@@ -173,9 +173,11 @@ def render_svg(stats, snapshot_date, login, *, dark=False):
 def update_profile(root, login, token, *, snapshot_date=None, query_runner=None):
     stats = fetch_statistics(login, token, query_runner=query_runner)
     snapshot_date = snapshot_date or datetime.now(timezone.utc).date()
+    extra = supplement(snapshot_date)
+    stats = ContributionStats(stats.merged_prs + extra["merged"], stats.repositories + extra["external"])
     alt = (
-        f"All-time external contributions: {stats.merged_prs} merged PRs across "
-        f"{stats.repositories} external public repositories. Snapshot: {snapshot_date} (UTC). "
+        f"All-time external contributions: {stats.merged_prs:,} merged PRs across "
+        f"{stats.repositories:,} external repositories. Snapshot: {snapshot_date} (UTC). "
         f"Excludes repositories owned by {login}."
     )
     write_card(root, login, "external-contributions", alt,
@@ -194,7 +196,7 @@ def main():
     except (StatisticsError, OSError) as error:
         print(f"External contribution update failed: {error}", file=sys.stderr)
         return 1
-    print(f"External contributions: {stats.merged_prs} merged PRs across {stats.repositories} repositories.")
+    print(f"External contributions: {stats.merged_prs:,} merged PRs across {stats.repositories:,} repositories.")
     return 0
 
 

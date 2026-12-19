@@ -14,9 +14,9 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/github-stats-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/github-stats-light.svg">
-  <img src="assets/github-stats-light.svg" alt="GitHub での公開アクティビティ" width="420" />
+  <img src="assets/github-stats-light.svg" alt="プライベートリポジトリや組織での貢献を含む GitHub 統計" width="420" />
 </picture>
-<a href="https://github.com/search?q=is%3Apr+is%3Amerged+author%3ABoulea7+is%3Apublic+-user%3ABoulea7&type=pullrequests">
+<a href="docs/profile-stats.md">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/external-contributions-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/external-contributions-light.svg">
@@ -29,7 +29,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/output/github-contribution-grid-snake-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/output/github-contribution-grid-snake.svg">
-  <img width="100%" alt="GitHub での公開アクティビティ" src="https://raw.githubusercontent.com/Boulea7/Boulea7/output/github-contribution-grid-snake.svg">
+  <img width="100%" alt="GitHub のコントリビューションをたどるヘビのアニメーション" src="https://raw.githubusercontent.com/Boulea7/Boulea7/output/github-contribution-grid-snake.svg">
 </picture>
 </p>
 

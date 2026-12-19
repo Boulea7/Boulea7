@@ -1,4 +1,5 @@
-import os
+import io
+import json
 import re
 import tempfile
 import unittest
@@ -26,25 +27,15 @@ def repositories(ids, total, cursor=None):
     }}}
 
 
-def commits(*visibilities, expected=None):
-    return {"user": {"contributionsCollection": {
-        "totalRepositoriesWithContributedCommits": len(visibilities) if expected is None else expected,
-        "totalCommitContributions": len(visibilities) * 2,
-        "groups": [{
-            "repository": {"id": str(i), "visibility": visibility},
-            "contributions": {"nodes": [{"commitCount": 2}], "pageInfo": {"hasNextPage": False}},
-        } for i, visibility in enumerate(visibilities)],
-    }}}
-
-
 class OverviewTests(unittest.TestCase):
-    def test_public_search_and_star_pagination(self):
+    @patch.object(stats, "supplement", return_value=dict(stars=4, commits=320, prs=25, issues=43))
+    @patch.object(stats, "public_commits", return_value=2)
+    def test_public_search_and_star_pagination(self, commits, supplement):
         pages = [{"prs": {"issueCount": 1620}, "issues": {"issueCount": 0}},
-                 repositories(["a"], 2, "more"), repositories(["b"], 2),
-                 commits("PUBLIC", "PRIVATE", "INTERNAL")]
+                 repositories(["a"], 2, "more"), repositories(["b"], 2)]
         with patch.object(stats, "run_query", side_effect=[{"data": d} for d in pages]) as query:
             self.assertEqual(stats.fetch_statistics(LOGIN, "test", END),
-                             stats.GitHubStats(6, 2, 1620, 0))
+                             stats.GitHubStats(10, 322, 1645, 43))
         filters = query.call_args_list[0].args[1]
         self.assertEqual(filters["prs"], "author:Boulea7 is:public is:pr")
         self.assertEqual(filters["issues"], "author:Boulea7 is:public is:issue")
@@ -58,23 +49,18 @@ class OverviewTests(unittest.TestCase):
             with self.assertRaises(stats.StatisticsError):
                 api.original_repositories(Mock(side_effect=pages), LOGIN)
 
-    def test_large_or_expensive_commit_windows_split_without_overlap(self):
-        for first in (commits(expected=101), stats.QueryLimitError("expensive")):
-            fetch = Mock(side_effect=[first, commits("PUBLIC"), commits("PUBLIC", "PUBLIC")])
-            self.assertEqual(stats.commit_count(fetch, LOGIN, START, END), 6)
-            self.assertEqual(fetch.call_args_list[1].kwargs["to"], "2026-01-01T23:59:59Z")
-            self.assertEqual(fetch.call_args_list[2].kwargs["from"], "2026-01-02T00:00:00Z")
-
-    @patch.dict(os.environ, GITHUB_ACTIONS="true", GITHUB_REPOSITORY="Boulea7/Boulea7")
-    def test_only_public_profile_actions_can_use_ungrouped_totals(self):
-        overflow = commits(*(["PUBLIC"] * 100), expected=102)
-        overflow["user"]["contributionsCollection"]["totalCommitContributions"] = 210
-        context = {"viewer": {"login": "github-actions[bot]"}, "repository": {"visibility": "PUBLIC"}}
-        fetch = Mock(side_effect=[overflow, context])
-        self.assertEqual(stats.commit_count(fetch, LOGIN, START, START), 210)
-        context["viewer"]["login"] = LOGIN
-        with self.assertRaises(stats.StatisticsError):
-            stats.commit_count(Mock(side_effect=[overflow, context]), LOGIN, START, START)
+    @patch.object(api.time, "sleep")
+    @patch.object(api.urllib.request, "urlopen")
+    def test_use_public_author_date_totals_only_after_complete_search(self, urlopen, sleep):
+        def response(incomplete):
+            return io.BytesIO(json.dumps({"incomplete_results": incomplete, "total_count": 67}).encode())
+        urlopen.side_effect = [response(True), response(False)]
+        self.assertEqual(api.public_commits("test", LOGIN, 2026), 67)
+        self.assertIn("author-date%3A2026-01-01..2026-12-31", urlopen.call_args.args[0].full_url)
+        self.assertIn("is%3Apublic", urlopen.call_args.args[0].full_url)
+        urlopen.side_effect = [response(True) for _ in range(3)]
+        with self.assertRaises(api.StatisticsError):
+            api.public_commits("test", LOGIN, 2026)
 
     def test_incomplete_data_cannot_change_existing_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -87,10 +73,8 @@ class OverviewTests(unittest.TestCase):
                     stats.update_profile(root, LOGIN, "test")
             self.assertEqual(readme.read_text(), IMAGE)
             self.assertEqual(list((root / "assets").iterdir()), [])
-        with self.assertRaises(stats.StatisticsError):
-            stats.commit_count(Mock(return_value=commits("PUBLIC", expected=2)), LOGIN, START, END)
 
-    @patch.object(stats, "fetch_statistics", return_value=stats.GitHubStats(100, 4602, 1606, 234))
+    @patch.object(stats, "fetch_statistics", return_value=stats.GitHubStats(100, 42826, 8206, 534))
     def test_rendering_is_repeatable_and_changes_year(self, fetch):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -106,7 +90,7 @@ class OverviewTests(unittest.TestCase):
                 for theme, color in (("light", "#0969DA"), ("dark", "#58A6FF")):
                     svg = (root / f"assets/github-stats-{theme}.svg").read_text()
                     ElementTree.fromstring(svg)
-                    for value in (description, color, "4,602", f"Commits in {day.year}"):
+                    for value in (description, color, "42,826", f"Commits in {day.year}"):
                         self.assertIn(value, svg)
             readme.write_text(IMAGE * 2)
             with self.assertRaises(stats.StatisticsError):

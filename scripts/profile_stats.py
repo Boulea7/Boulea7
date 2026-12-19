@@ -4,12 +4,15 @@ import hashlib
 import html
 import http.client
 import json
+import os
 import re
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlencode
 
 
 REQUEST_TIMEOUT = 30
@@ -48,6 +51,10 @@ def run_query(token, variables, *, query):
         },
         method="POST",
     )
+    return request_json(request)
+
+
+def request_json(request):
     for attempt in range(MAX_ATTEMPTS):
         delay = 2 ** attempt
         timeout = False
@@ -55,7 +62,7 @@ def run_query(token, variables, *, query):
             with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
                 payload = json.loads(response.read())
             if not isinstance(payload, dict):
-                raise StatisticsError("GitHub returned an invalid GraphQL response.")
+                raise StatisticsError("GitHub returned an invalid JSON response.")
             if "errors" not in payload:
                 return payload
             errors = payload["errors"]
@@ -66,6 +73,7 @@ def run_query(token, variables, *, query):
                 raise QueryLimitError("GitHub exceeded the query resource limit.")
             if not kinds or not kinds <= {"INTERNAL", "SERVICE_UNAVAILABLE", "RATE_LIMITED"}:
                 raise StatisticsError("GitHub GraphQL query failed.")
+            timeout = "RATE_LIMITED" not in kinds
             if "RATE_LIMITED" in kinds:
                 delay = 60 * (attempt + 1)
         except urllib.error.HTTPError as error:
@@ -102,6 +110,50 @@ def count(value):
     if type(value) is not int or value < 0:
         raise StatisticsError("GitHub returned an invalid count.")
     return value
+
+
+def public_commits(token, login, year):
+    query = f"author:{login} author-date:{year}-01-01..{year}-12-31 is:public"
+    request = urllib.request.Request(
+        "https://api.github.com/search/commits?" + urlencode({"q": query, "per_page": 1}),
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+    )
+    for attempt in range(MAX_ATTEMPTS):
+        payload = request_json(request)
+        if payload.get("incomplete_results") is False:
+            return count(payload.get("total_count"))
+        time.sleep(2 ** attempt)
+    raise StatisticsError("Incomplete public commit search.")
+
+
+FIELDS = {"stars", "commits", "prs", "issues", "merged", "external", "active", "calendar"}
+
+
+def validate_supplement(data, today):
+    """The owner sends strictly numeric increments and a UTC date, never a credential."""
+    if not isinstance(data, dict) or set(data) != FIELDS | {"date"}:
+        raise StatisticsError("Missing or invalid aggregate fields.")
+    for key in FIELDS:
+        count(data[key])
+    try:
+        stamp = date.fromisoformat(data["date"])
+    except (TypeError, ValueError):
+        raise StatisticsError("Invalid aggregate date.") from None
+    if stamp.year != today.year or stamp > today:
+        raise StatisticsError("Missing private data for the current year.")
+    if data["external"] > data["merged"] or data["merged"] > data["prs"]:
+        raise StatisticsError("Inconsistent aggregate counts.")
+    if (today - stamp).days > 1:
+        print("::warning::The non-public snapshot is over a day old. Check the local collector.")
+    return data
+
+
+def supplement(today):
+    try:
+        data = json.loads(os.environ.get("PROFILE_SUPPLEMENT", ""))
+    except ValueError:
+        raise StatisticsError("A valid non-public snapshot is required.") from None
+    return validate_supplement(data, today)
 
 
 def original_repositories(fetch, login):
