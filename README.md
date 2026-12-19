@@ -18,15 +18,15 @@ You can call me **Boulea7** or **ln**.
 </picture>
 <a href="https://github.com/Boulea7/Boulea7/blob/main/docs/profile-stats.md">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-dark.svg?v=6495d857acad">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=7f8833f6c5d1">
-  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=7f8833f6c5d1" alt="All-time external contributions: 6,254 merged PRs across 206 external repositories. Snapshot: 2026-12-19 (UTC). Excludes repositories owned by Boulea7." width="360" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-dark.svg?v=ac3ee2fede89">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=69a47c317bd9">
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=69a47c317bd9" alt="All-time external contributions: 6,255 merged PRs across 206 external repositories. Snapshot: 2026-12-19 (UTC). Excludes repositories owned by Boulea7." width="360" />
 </picture>
 </a>
 </p>
 
 <p>
-<!-- annual-activity --><strong>48,749 contributions</strong> in 2026 · Active in <strong>839 repositories</strong><br>
+<!-- annual-activity --><strong>48,750 contributions</strong> in 2026 · Active in <strong>839 repositories</strong><br>
 <sub>Includes private and organization activity · Private counts as of 2026-12-19 UTC · <a href="https://github.com/Boulea7/Boulea7/blob/main/docs/profile-stats.md">What counts</a></sub><!-- /annual-activity -->
 </p>
 
