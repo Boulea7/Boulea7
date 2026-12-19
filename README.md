@@ -6,15 +6,15 @@ You can call me **Boulea7** or **ln**.
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg">
-  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg" alt="Public GitHub stats on 2026-12-19 (UTC). 100 stars, 4,602 commits in 2026, 1,606 pull requests and 234 issues opened all time." width="420" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-dark.svg?v=b13e05c20e0b">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=d51da64df619">
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=d51da64df619" alt="Public GitHub stats on 2026-12-19 (UTC). 100 stars, 4,602 commits in 2026, 1,611 pull requests and 234 issues opened all time." width="420" />
 </picture>
 <a href="https://github.com/search?q=is%3Apr+is%3Amerged+author%3ABoulea7+is%3Apublic+-user%3ABoulea7&type=pullrequests">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg">
-  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg" alt="All-time external contributions: 509 merged PRs across 194 external public repositories. Snapshot: 2026-12-19 (UTC). Excludes repositories owned by Boulea7." width="360" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-dark.svg?v=753386062a8e">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=76b2d00b1c57">
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/external-contributions-light.svg?v=76b2d00b1c57" alt="All-time external contributions: 509 merged PRs across 194 external public repositories. Snapshot: 2026-12-19 (UTC). Excludes repositories owned by Boulea7." width="360" />
 </picture>
 </a>
 </p>
