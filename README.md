@@ -1,6 +1,12 @@
 You can call me **Boulea7** or **ln**.
 
+[简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · English · [日本語](README.ja.md) · [Русский](README.ru.md)
+
 **Harness · Context · Long-Horizon · RL & RSI**
+
+- [agent-worktree](https://github.com/Boulea7/agent-worktree) · Isolated worktrees for coding agents
+- [CO-Benchmark-Datasets](https://github.com/Boulea7/CO-Benchmark-Datasets) · Combinatorial optimization datasets
+- [photospace-xr](https://github.com/Boulea7/photospace-xr) · Offline photo gallery for PICO Space Pro
 
 [Projects](https://github.com/Boulea7?tab=repositories) · <img src="https://komarev.com/ghpvc/?username=Boulea7&color=0969DA&style=flat&label=PROFILE+VIEWS" alt="Profile Views" />
 
@@ -41,3 +47,5 @@ You can call me **Boulea7** or **ln**.
   <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-boulea7-D4A017?style=flat&labelColor=30363D" alt="Support me on Buy Me a Coffee" />
 </a>
 </p>
+
+[Contributing to this profile](CONTRIBUTING.md)
