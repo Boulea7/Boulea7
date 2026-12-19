@@ -12,9 +12,9 @@ You can call me **Boulea7** or **ln**.
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-dark.svg?v=245897d83b7f">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=29e6423ec516">
-  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=29e6423ec516" alt="Public GitHub stats on 2026-12-19 (UTC). 100 stars, 4,602 commits in 2026, 1,613 pull requests and 234 issues opened all time." width="420" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-dark.svg?v=9b8b03f048d8">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=ecd0f2624b34">
+  <img src="https://raw.githubusercontent.com/Boulea7/Boulea7/main/assets/github-stats-light.svg?v=ecd0f2624b34" alt="Public GitHub stats on 2026-12-19 (UTC). 100 stars, 4,602 commits in 2026, 1,619 pull requests and 235 issues opened all time." width="420" />
 </picture>
 <a href="https://github.com/search?q=is%3Apr+is%3Amerged+author%3ABoulea7+is%3Apublic+-user%3ABoulea7&type=pullrequests">
 <picture>
