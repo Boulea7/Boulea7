@@ -4,10 +4,6 @@
 
 **Harness · Context · Long-Horizon · RL & RSI**
 
-- [agent-worktree](https://github.com/Boulea7/agent-worktree) · コーディングエージェントごとに Git の作業ツリーを分離
-- [CO-Benchmark-Datasets](https://github.com/Boulea7/CO-Benchmark-Datasets) · 組合せ最適化のベンチマークデータセット
-- [photospace-xr](https://github.com/Boulea7/photospace-xr) · PICO Space Pro 用のオフライン空間フォトアルバム
-
 [プロジェクト一覧](https://github.com/Boulea7?tab=repositories) · [集計方法](docs/profile-stats.md) · [このページの更新方法](CONTRIBUTING.md)
 
 <p>

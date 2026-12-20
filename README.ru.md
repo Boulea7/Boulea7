@@ -4,10 +4,6 @@
 
 **Harness · Context · Long-Horizon · RL & RSI**
 
-- [agent-worktree](https://github.com/Boulea7/agent-worktree) · Отдельные рабочие деревья Git для ИИ-агентов
-- [CO-Benchmark-Datasets](https://github.com/Boulea7/CO-Benchmark-Datasets) · Наборы данных для задач комбинаторной оптимизации
-- [photospace-xr](https://github.com/Boulea7/photospace-xr) · Автономная фотогалерея для PICO Space Pro
-
 [Все проекты](https://github.com/Boulea7?tab=repositories) · [Методика подсчёта](docs/profile-stats.md) · [Как помочь с этой страницей](CONTRIBUTING.md)
 
 <p>

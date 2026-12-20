@@ -4,10 +4,6 @@
 
 **Harness · Context · Long-Horizon · RL & RSI**
 
-- [agent-worktree](https://github.com/Boulea7/agent-worktree) · 为编程智能体隔离 Git 工作树
-- [CO-Benchmark-Datasets](https://github.com/Boulea7/CO-Benchmark-Datasets) · 组合优化基准数据集
-- [photospace-xr](https://github.com/Boulea7/photospace-xr) · PICO Space Pro 离线空间相册
-
 [全部项目](https://github.com/Boulea7?tab=repositories) · [统计口径](docs/profile-stats.md) · [参与维护](CONTRIBUTING.md)
 
 <p>

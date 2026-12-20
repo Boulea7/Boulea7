@@ -4,10 +4,6 @@ You can call me **Boulea7** or **ln**.
 
 **Harness · Context · Long-Horizon · RL & RSI**
 
-- [agent-worktree](https://github.com/Boulea7/agent-worktree) · Isolated worktrees for coding agents
-- [CO-Benchmark-Datasets](https://github.com/Boulea7/CO-Benchmark-Datasets) · Combinatorial optimization datasets
-- [photospace-xr](https://github.com/Boulea7/photospace-xr) · Offline photo gallery for PICO Space Pro
-
 [Projects](https://github.com/Boulea7?tab=repositories) · <img src="https://komarev.com/ghpvc/?username=Boulea7&color=0969DA&style=flat&label=PROFILE+VIEWS" alt="Profile Views" />
 
 <p>
