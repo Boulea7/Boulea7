@@ -1,7 +1,5 @@
 You can call me **Boulea7** or **ln**.
 
-[简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · English · [日本語](README.ja.md) · [Русский](README.ru.md)
-
 **Harness · Context · Long-Horizon · RL & RSI**
 
 [Projects](https://github.com/Boulea7?tab=repositories) · <img src="https://komarev.com/ghpvc/?username=Boulea7&color=0969DA&style=flat&label=PROFILE+VIEWS" alt="Profile Views" />
